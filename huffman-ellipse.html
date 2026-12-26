@@ -1,0 +1,1438 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#121212">
+<meta name="description" content="Explore Huffman’s Ellipse, an interactive curved-crease origami model based on the work of Aida Safary, Hamid Shafieasl and Jun Mitani. Fold the sheet, adjust the geometry and inspect the crease pattern.">
+<title>Huffman’s Ellipse — Curved-crease origami</title>
+<style>
+:root {
+  color-scheme:dark;
+  --ink:#f6f1e8; --gold:#ebc593; --grey:#b1aca3; --soft:#908e88;
+  --border:#ffffff1a; --panel:#1d1d1c; --line:#ffffff20;
+  --serif:'Iowan Old Style','Palatino Linotype','Times New Roman',serif;
+  --mono:'SFMono-Regular',Consolas,'Liberation Mono',monospace;
+  --gutter:clamp(26px,3.6vw,72px); --pad:clamp(20px,3.4vh,46px);
+  --side:clamp(322px,25.3vw,420px);
+}
+*{box-sizing:border-box}
+body,h1,h2,p{margin:0}
+body{
+  background:#101010;color:var(--ink);font:14px/1.4 'Inter',-apple-system,BlinkMacSystemFont,'Segoe UI',Arial,sans-serif;
+  -webkit-font-smoothing:antialiased;
+}
+button,input{font:inherit;color:inherit}
+button{cursor:pointer;border:0;background:none;padding:0;display:inline-flex;align-items:center;justify-content:center;gap:8px;transition:color .15s,background .15s,border-color .15s}
+button:disabled{opacity:.4;cursor:default}
+button:focus-visible,input:focus-visible,canvas:focus-visible,summary:focus-visible{outline:2px solid var(--gold);outline-offset:3px}
+button:hover:not(:disabled){color:white}
+svg{width:18px;height:18px;fill:none;stroke:currentColor;stroke-width:1.55;stroke-linecap:round;stroke-linejoin:round;flex:none}
+[hidden]{display:none!important}
+.app{
+  height:100vh;height:100dvh;min-height:520px;
+  display:grid;grid-template-columns:minmax(0,1fr) var(--side);padding:var(--pad) var(--pad) var(--pad) 0;
+  background:radial-gradient(ellipse 57% 66% at 36% 49%,#322e28 0%,#201f1d 42%,#141413 74%,#101010 100%);
+  position:relative;isolation:isolate;
+}
+.app::before{
+  content:"";position:absolute;inset:0;pointer-events:none;opacity:.055;z-index:-1;
+  background-image:url("data:image/svg+xml,%3Csvg viewBox='0 0 180 180' xmlns='http://www.w3.org/2000/svg' width='180' height='180'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.85' numOctaves='3' stitchTiles='stitch'/%3E%3C/filter%3E%3Cpath fill='%23fff' filter='url(%23n)' d='M0 0H180V180H0z'/%3E%3C/svg%3E");
+}
+.viewer{display:grid;grid-template-rows:auto minmax(0,1fr) auto;position:relative;min-width:0;min-height:0}
+header,.controls{padding-inline:var(--gutter);display:flex;justify-content:space-between;gap:14px}
+header{align-items:flex-start;padding-block:clamp(7px,1.8vh,22px) 0;flex-wrap:wrap}
+.viewer header{row-gap:0}
+.brand{flex:none}
+.kicker{display:flex;align-items:center;gap:12px;color:var(--gold);font-size:10px;letter-spacing:.22em;text-transform:uppercase;font-weight:550}
+.kicker svg{width:36px;height:24px;stroke-width:1.1}
+h1{font-family:var(--serif);font-size:clamp(42px,4.65vw,82px);font-weight:400;letter-spacing:-.044em;line-height:1.04;margin:11px 0 12px}
+h1 em{color:var(--gold);font-weight:400;letter-spacing:-.038em}
+.reference{display:flex;flex-direction:column;align-items:flex-start;flex-basis:100%;font-size:12px;color:var(--grey);gap:6px;text-align:left;letter-spacing:.005em}
+.reference button{gap:7px;letter-spacing:inherit}
+.publication{display:flex;align-items:baseline;gap:9px;max-width:100%}
+.publication .publication-label{color:var(--grey);font-size:clamp(9px,.75vw,11px);font-weight:550;letter-spacing:.1em;text-transform:uppercase}
+.reference .paper-link{font-size:clamp(11.5px,1vw,14px);line-height:1.45;text-wrap:balance}
+.reference svg{width:15px;height:15px}
+.reference span{color:#756e65}
+.paper-link{display:inline-flex;align-items:center;gap:.3em;color:var(--gold);text-decoration:underline;text-underline-offset:3px;text-decoration-color:#ebc59366}
+.paper-link::after{content:"↗";font-family:Arial,sans-serif}
+.paper-link:hover{color:var(--ink);text-decoration-color:currentColor}
+.paper-link:focus-visible{outline:2px solid var(--gold);outline-offset:3px}
+.modes,.zoom{display:flex;align-items:center;border:1px solid var(--border);background:#1a1a19ae;gap:2px;border-radius:12px;padding:4px}
+.modes{margin-top:5px}
+.modes button,.zoom button,.icon{height:34px;color:var(--grey);border-radius:8px}
+.modes button{padding-inline:13px;gap:7px;font-size:12px;font-weight:500}
+.modes button:hover,.zoom button:hover,.icon:hover{background:#ffffff0a}
+.modes button[aria-pressed=true]{background:#37332c;color:#f7d7ac;box-shadow:inset 0 0 0 1px #ffddab14}
+.modes svg{width:17px;height:17px}
+.model{position:relative;min-height:0}
+#stage{width:100%;height:100%;position:absolute;inset:0;display:block;cursor:grab;touch-action:none;outline-offset:-4px}
+#stage.held{cursor:grabbing}
+#stage.plan{cursor:default;touch-action:pan-y}
+#notice{
+  position:absolute;bottom:4px;left:50%;transform:translateX(-50%);width:max-content;max-width:94%;padding:9px 14px;
+  color:#f5d5ae;background:#2b251fef;border:1px solid #7a6042;border-radius:10px;line-height:1.5;
+  font-size:12px;text-align:center;pointer-events:none;z-index:1
+}
+.guide{display:flex;align-items:center;justify-content:center;gap:10px;font-size:12px;color:var(--grey);min-height:22px}
+.guide svg{width:16px;height:16px}
+.guide i{width:3px;height:3px;background:#787672;border-radius:50%;margin:0 4px}
+.legend{gap:22px}
+.legend span{display:flex;align-items:center;gap:9px}
+.legend span::before{content:"";width:28px;border-top:2px dotted var(--gold)}
+.legend span+span::before{border-top-style:dashed;border-color:#97c8e3}
+.controls{align-items:center;padding-block:clamp(24px,4vh,50px) clamp(5px,1.4vh,16px);gap:24px}
+.transport{display:flex;gap:18px;align-items:center;flex:1;max-width:min(50%,440px)}
+#play{width:46px;height:46px;border-radius:50%;background:var(--gold);color:#211d17;flex:none}
+#play:hover{background:#ffdbad;color:#111}
+#play svg{width:19px;height:19px;fill:currentColor;stroke-width:1}
+.scrub{width:100%;min-width:0}
+.scrub label,.param-head,.panel-head,.section-title,.paper,.check,.stats p{display:flex;align-items:center;justify-content:space-between}
+.scrub label{font-size:13px;font-weight:500}
+output,.value,.stats b,#zoomVal{font-family:var(--mono);font-variant-numeric:tabular-nums;letter-spacing:-.025em;font-weight:400}
+output{color:var(--gold);font-size:13px}
+.tools{display:flex;align-items:center;gap:12px}
+.zoom button,.icon{width:34px}
+#zoomVal{width:44px;font-size:12px;color:#d8d6cf}
+.zoom .fit{position:relative;margin-left:12px}
+.zoom .fit:before{content:"";position:absolute;left:-7px;height:16px;border-left:1px solid var(--line)}
+#focus{width:44px;height:44px;border-radius:12px;border:1px solid var(--border)}
+#focus svg{width:20px;height:20px}
+.panel{
+  min-height:0;overflow:auto;scrollbar-width:thin;scrollbar-color:#55524e transparent;
+  display:flex;flex-direction:column;
+  padding:clamp(18px,2.9vh,30px) clamp(20px,1.9vw,32px);
+  border-radius:21px;background:linear-gradient(140deg,#222220,#1b1b1a 56%);
+  border:1px solid #ffffff1c;box-shadow:0 15px 40px #0002;
+  gap:clamp(18px,3vh,34px);
+}
+.panel>*{flex-shrink:0}
+.panel .tabs{position:sticky;top:0;z-index:1}
+.tabs.pinned{background:#20201f;box-shadow:0 -16px 0 14px #20201f}
+.panel-head h2{display:flex;align-items:center;gap:10px;font-size:19px;font-weight:530;letter-spacing:-.035em}
+.panel-head h2 svg{width:20px;height:20px;color:var(--gold)}
+#reset{color:var(--grey);font-size:12px;gap:6px;padding:5px}
+#reset svg{width:14px;height:14px}
+#reset:hover,.reference button:hover{color:var(--gold)}
+.section-title{margin-bottom:12px}
+.caps{font-size:10px;letter-spacing:.145em;text-transform:uppercase;color:var(--grey);font-weight:550}
+#presetName{font-size:11px;color:var(--gold)}
+#choices{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:6px}
+.choice{
+  display:flex;flex-direction:column;gap:4px;padding:7px 1px 5px;border:1px solid #ffffff14;
+  background:#151514;color:var(--grey);border-radius:9px;font-size:11px;line-height:1.35
+}
+.choice canvas{width:100%;height:auto;display:block}
+.choice:hover{border-color:#ffffff45}
+.choice[aria-pressed=true]{background:#3a3228;color:var(--gold);border-color:#d6af7d}
+.tabs{display:flex;gap:clamp(18px,1.9vw,34px);border-bottom:1px solid var(--line)}
+.tabs button{font-size:13px;color:var(--grey);font-weight:500;padding-bottom:13px;position:relative}
+.tabs button[aria-selected=true]{color:var(--gold)}
+.tabs button[aria-selected=true]:after{content:"";height:2px;bottom:-1px;left:0;right:0;position:absolute;background:var(--gold);border-radius:3px}
+#shape,#geometry,#layers{display:flex;flex-direction:column;gap:clamp(13px,2.05vh,25px)}
+#shape{flex:1 0 auto;justify-content:space-between}
+#geometry,#layers{gap:12px}
+.param-head{font-size:13px;gap:12px}
+.param-head label{display:flex;align-items:baseline;gap:8px;color:#e7e4df}
+.symbol{font:italic 17px var(--serif);color:var(--grey)}
+.value{border-radius:6px;background:#ffffff07;border:1px solid #ffffff13;display:flex;align-items:center;justify-content:center;min-width:58px;height:27px;color:var(--gold);font-size:13px}
+.value input{padding:0;border:none;background:transparent;outline:none;text-align:center;width:100%;height:100%;font-size:inherit;appearance:textfield;-moz-appearance:textfield;min-width:0}
+.value:has(input:focus){outline:1px solid var(--gold)}
+.value input::-webkit-outer-spin-button,.value input::-webkit-inner-spin-button{-webkit-appearance:none;margin:0}
+.value input:focus-visible{outline:none}
+.value{position:relative;width:59px}
+.value .unit{position:absolute;left:calc(50% + var(--offset));pointer-events:none}
+.value:focus-within .unit{display:none}
+input[type=range]{
+  -webkit-appearance:none;appearance:none;display:block;margin:3px 0 0;width:100%;height:19px;
+  background:transparent;cursor:pointer;accent-color:var(--gold);border-radius:3px;touch-action:pan-y
+}
+input[type=range]::-webkit-slider-runnable-track{height:3px;background:linear-gradient(90deg,var(--gold) 0 var(--p),#494946 var(--p) 100%);border-radius:4px}
+input[type=range]::-moz-range-track{background:#494946;height:3px;border-radius:4px}
+input[type=range]::-moz-range-progress{height:3px;background:var(--gold);border-radius:4px}
+input[type=range]::-webkit-slider-thumb{
+  -webkit-appearance:none;appearance:none;width:13px;height:13px;border-radius:50%;background:var(--gold);
+  margin-top:-5px;box-shadow:0 1px 5px #0005;transition:box-shadow .16s
+}
+input[type=range]::-moz-range-thumb{border:0;width:13px;height:13px;border-radius:50%;background:var(--gold)}
+input[type=range]:hover::-webkit-slider-thumb,input[type=range]:active::-webkit-slider-thumb{box-shadow:0 0 0 5px #eac28c20}
+.paper{border-top:1px solid var(--line);padding-top:clamp(17px,2.6vh,30px);font-size:13px;gap:8px}
+#swatches{display:flex;align-items:center;gap:12px}
+.swatch{width:22px;height:22px;border-radius:100%;background:var(--paint);border:1px solid #ffffff30}
+.swatch[aria-pressed=true]{outline:1px solid var(--paint);outline-offset:3px}
+.swatch:hover{transform:scale(1.1)}
+.check{width:100%;justify-content:space-between;font-size:13px;gap:14px;cursor:pointer;color:#e6e2db;min-height:24px}
+.check input{appearance:none;margin:0;background:#494844;cursor:pointer;padding:3px;width:32px;height:18px;border-radius:10px;flex:none}
+.check:has(input:disabled),.check input:disabled{cursor:default}
+.check input:before{content:"";display:block;width:12px;height:12px;border-radius:50%;background:#d5d3cd;transition:transform .15s}
+.check input:checked{background:var(--gold)}
+.check input:checked:before{transform:translateX(14px);background:#292520}
+.group-title{border-top:1px solid var(--border);padding-top:15px;margin-top:4px}
+.explain{font-size:12px;line-height:1.55;color:var(--grey)}
+.stats p{font-size:12px;color:var(--grey);margin:7px 0}.stats b{color:#e9e4dc}
+dialog{max-width:min(450px,90vw);padding:30px;background:#232321;color:var(--ink);border:1px solid #ffffff23;border-radius:20px;box-shadow:0 20px 70px #0005}
+dialog::backdrop{background:#090808aa;backdrop-filter:blur(4px)}
+dialog h2{font:32px/1.14 var(--serif);letter-spacing:-.025em;margin:22px 0 14px}
+dialog p{font-size:13px;color:#c8c4bc;line-height:1.65}
+dialog p+p{margin-top:14px}
+dialog strong{color:var(--ink);font-weight:500}
+.app.focus{grid-template-columns:1fr;padding-right:0;background:radial-gradient(ellipse at 50% 49%,#302d28,#191918 60%,#101010)}
+.focus .panel{display:none}
+.focus .viewer{width:100%;max-width:none}
+.app.focus #focus{color:var(--gold)}
+@media(min-width:901px) and (max-height:810px){
+  .panel{gap:17px;padding-block:19px}
+  #shape{gap:10px}
+  .section-title{margin-bottom:8px}
+  .tabs button{padding-bottom:10px}
+  .paper{padding-top:18px}
+  .controls{padding-top:20px}
+  h1{font-size:clamp(40px,4.3vw,60px);margin-block:7px}
+}
+@media(min-width:901px) and (max-width:1160px){
+  :root{--gutter:26px;--side:310px;--pad:20px}
+  .panel{padding-inline:19px}
+  .modes button{padding-inline:9px}
+  h1{font-size:40px}
+}
+@media(min-width:901px) and (max-width:1010px){
+  .modes button{font-size:0;gap:0;width:37px}
+}
+@media(max-width:900px){
+  :root{--gutter:clamp(16px,5vw,36px)}
+  .app{height:100svh;height:100dvh;padding:0;grid-template-columns:1fr;grid-template-rows:minmax(323px,52%) minmax(0,1fr);min-height:620px;background:radial-gradient(ellipse at 50% 25%,#292723,#131312 56%)}
+  .app.focus{grid-template-rows:minmax(0,1fr);min-height:390px}
+  header{padding-top:22px;gap:8px}
+  h1{font-size:clamp(30px,6.8vw,44px);margin-block:6px}
+  .kicker{font-size:8px;gap:8px;letter-spacing:.17em}
+  .kicker svg{width:28px;height:19px}
+  .reference,.guide{font-size:10px;gap:6px}
+  .reference svg{height:13px;width:13px}
+  .modes{margin-top:1px}
+  .controls{padding-block:14px 20px;gap:18px}
+  .transport{gap:12px;max-width:60%}
+  #play{width:38px;height:38px}
+  .tools{gap:8px}
+  .zoom button,#focus{width:31px;height:31px}
+  #focus{width:39px;height:39px}
+  .zoom{padding:3px}.zoom .fit{margin-left:8px}.zoom .fit:before{left:-5px}
+  #zoomVal{width:37px;font-size:11px}
+  .panel{padding:19px var(--gutter) calc(env(safe-area-inset-bottom) + 24px);border-radius:20px 20px 0 0;border-bottom:none;gap:18px}
+  #shape,#geometry{display:grid;grid-template-columns:1fr 1fr;gap:14px 26px}
+  #geometry .check,#geometry .explain{grid-column:1/-1}
+  #choices{gap:9px}
+  .choice{padding:6px 3px 5px}
+  .choice canvas{max-width:60px}
+  .section-title{margin-bottom:8px}
+  .panel-head h2{font-size:17px}
+  .tabs button{padding-bottom:10px}
+  .tabs{gap:24px}
+  #notice{font-size:11px}
+}
+@media(max-width:600px){
+  .modes button{font-size:0;gap:0;width:33px;height:31px;padding:0}
+  .modes svg{width:17px;height:17px}
+  #zoomVal{display:none}
+  .param-head{font-size:12px;gap:4px}
+  .param-head label{gap:4px}
+  .symbol{font-size:14px}
+  .value{font-size:12px;width:48px;min-width:48px}
+  #shape,#geometry{gap:16px 18px}
+  .scrub label,output{font-size:12px}
+  .choice canvas{max-width:45px}
+  #choices{gap:6px}
+}
+@media(max-width:450px){
+  .symbol{display:none}
+  #geometry{display:flex}
+  .panel{gap:15px}
+  .param-head{font-size:11.5px}
+  .tools{gap:6px}
+  .legend{gap:14px}
+}
+@media(max-width:380px){
+  :root{--gutter:12px}
+  h1{font-size:26px}
+  .reference{font-size:9px}
+  .modes button{width:30px}
+  .transport{gap:9px}
+  .controls{gap:12px}
+  #shape{gap:12px}
+  .param-head{font-size:11px}
+  .value{min-width:44px;width:44px}
+  #choices{gap:4px}
+}
+@media(max-height:540px) and (max-width:900px) and (orientation:landscape), (min-width:730px) and (max-width:900px) and (max-height:720px){
+  .app{height:100dvh;min-height:320px;grid-template-columns:1fr 280px;grid-template-rows:1fr}
+  :root{--gutter:14px}
+  .panel{border-radius:0}
+  header{padding-top:10px}
+  .modes button{font-size:0;gap:0;width:32px;padding:0}
+  h1{font-size:27px}
+  #shape,#geometry{display:flex}
+  .controls{padding-block:7px}
+  .guide,#zoomVal{display:none}
+  .reference{font-size:9px}
+  .choice{font-size:10px}
+}
+@media(max-width:640px) and (max-height:540px) and (orientation:landscape) {
+  .app{grid-template-columns:minmax(0,1fr) 235px}
+  .app.focus{grid-template-columns:1fr}
+  .modes{position:absolute;right:10px;top:8px}
+  .modes button{width:25px}
+  .modes svg{width:15px}
+  h1{font-size:22px}
+  .brand{padding-top:0}
+  .kicker{font-size:7px;gap:4px}
+  .kicker svg{width:18px}
+  .tabs{gap:18px}
+  .choice{font-size:9px}
+  .paper{flex-wrap:wrap}
+}
+@media(min-width:901px) and (max-height:680px){
+  .panel{gap:13px;padding-block:15px}
+  #shape{gap:7px}
+  .controls{padding-top:12px}
+  .param-head{font-size:12px}
+  .param .value{height:24px}
+  header{padding-top:4px}
+  h1{font-size:40px}
+  .section-title{margin-bottom:6px}
+  .paper{padding-top:12px}
+}
+@media(max-width:360px) and (orientation:portrait){
+  h1{font-size:24px}
+  .reference{gap:4px;font-size:8.5px}
+  .modes button{width:28px}
+}
+@media(prefers-reduced-motion:reduce){*{transition:none!important}}
+/* Leave vertical room for the long axis when the sheet turns upright. */
+@media(min-width:1100px){
+  .dock{display:grid;align-items:center;grid-template-columns:minmax(0,1fr) auto auto;
+    padding:clamp(10px,2vh,22px) var(--gutter) clamp(5px,1.4vh,16px);
+    column-gap:clamp(20px,3vw,64px)}
+  .controls{display:contents}
+  .transport{grid-area:1/1;width:100%;max-width:440px}
+  .guide{grid-area:1/2}
+  .tools{grid-area:1/3}
+}
+@media(max-width:729px) and (orientation:portrait){
+  .app:not(.focus){grid-template-rows:minmax(346px,56%) minmax(0,1fr)}
+  .controls{padding-block:9px 15px}
+}
+@media(max-width:729px) and (max-height:720px) and (orientation:portrait){
+  .guide:not(.legend){display:none}
+}
+</style>
+</head>
+<body>
+<main class="app" id="app">
+  <div class="viewer">
+    <header>
+      <div class="brand">
+        <div class="kicker">
+          <svg viewBox="0 0 40 26" aria-hidden="true">
+            <ellipse cx="20" cy="13" rx="19" ry="8.4"/>
+            <ellipse cx="20" cy="13" rx="18" ry="7.8" transform="rotate(-19 20 13)"/>
+            <ellipse cx="20" cy="13" rx="16.4" ry="6.9" transform="rotate(-39 20 13)"/>
+          </svg>
+          Curved-crease origami
+        </div>
+        <h1>Huffman’s <em>Ellipse</em></h1>
+      </div>
+      <div class="modes" role="group" aria-label="View">
+        <button data-mode="surface" data-icon="cube" title="3D surface" aria-label="Surface">Surface</button>
+        <button data-mode="mesh" data-icon="mesh" title="Polygon mesh" aria-label="Mesh">Mesh</button>
+        <button data-mode="pattern" data-icon="plan" title="Flat crease pattern" aria-label="Pattern">Pattern</button>
+      </div>
+      <div class="reference">
+        <div class="publication">
+          <span class="publication-label">Publication</span>
+          <a class="paper-link" href="https://www.heldermann.de/JGG/JGG28/JGG282/jgg28018.htm" target="_blank" rel="noopener noreferrer" title="View publication in a new tab">Parameterized Folded State Shape Modeling of David Huffman’s Ellipse</a>
+        </div>
+        <button id="about" aria-label="About the publication" title="About the publication" data-icon="book">Safary, Shafieasl &amp; Mitani <span aria-hidden="true">·</span> JGG 2024</button>
+      </div>
+    </header>
+    <div class="model">
+      <canvas tabindex="0" id="stage" role="img" aria-label="Interactive 3D model. Drag or use the arrow keys to orbit. Use plus and minus to zoom and Home to reset the camera."></canvas>
+      <div id="notice" role="status" hidden></div>
+    </div>
+    <div class="dock">
+      <div class="guide" id="hint"><span data-icon="orbit" style="display:flex"></span>Drag to orbit<i></i>Scroll to zoom</div>
+      <div class="guide legend" id="legend" hidden><span>Mountain</span><span>Valley</span></div>
+      <footer class="controls">
+        <div class="transport">
+          <button id="play" data-icon="play" title="Play fold animation" aria-label="Play fold animation"></button>
+          <div class="scrub">
+            <label for="fold">Fold <output id="percent" for="fold">100%</output></label>
+            <input type="range" id="fold" aria-label="Fold progress" min="0" max="1000" value="1000" step="1">
+          </div>
+        </div>
+        <div class="tools">
+          <div class="zoom">
+            <button data-icon="minus" id="minus" aria-label="Zoom out" title="Zoom out"></button>
+            <span id="zoomVal">100%</span>
+            <button data-icon="plus" id="plus" aria-label="Zoom in" title="Zoom in"></button>
+            <button data-icon="fit" id="fit" class="fit" aria-label="Reset camera" title="Reset camera"></button>
+          </div>
+          <button class="icon" data-icon="expand" id="focus" title="Hide parameters" aria-label="Hide parameters" aria-pressed="false"></button>
+        </div>
+      </footer>
+    </div>
+  </div>
+  <aside class="panel" aria-label="Model parameters">
+    <div class="panel-head">
+      <h2 data-icon="sliders">Parameters</h2>
+      <button id="reset" data-icon="reset" title="Restore original settings">Reset</button>
+    </div>
+    <div>
+      <div class="section-title"><span class="caps">Presets</span><span id="presetName"></span></div>
+      <div id="choices" role="group" aria-label="Model presets"></div>
+    </div>
+    <div class="tabs" role="tablist" aria-label="Parameter groups">
+      <button role="tab" id="tab-shape" aria-controls="shape" aria-selected="true">Shape</button>
+      <button role="tab" id="tab-geometry" aria-controls="geometry" aria-selected="false">Geometry</button>
+      <button role="tab" id="tab-layers" aria-controls="layers" aria-selected="false">Layers</button>
+    </div>
+    <section id="shape" role="tabpanel" aria-labelledby="tab-shape"></section>
+    <section id="geometry" role="tabpanel" aria-labelledby="tab-geometry" hidden></section>
+    <section id="layers" role="tabpanel" aria-labelledby="tab-layers" hidden></section>
+    <div class="paper"><span>Paper color</span><div id="swatches" role="group" aria-label="Paper color"></div></div>
+  </aside>
+</main>
+<dialog id="paper" aria-labelledby="paperTitle">
+  <div class="section-title">
+    <div class="caps">Publication</div>
+    <button aria-label="Close" class="icon" id="close" data-icon="close"></button>
+  </div>
+  <h2 id="paperTitle">Parameterized Folded State Shape Modeling of David Huffman’s Ellipse</h2>
+  <p><strong>Aida Safary, Hamid Shafieasl &amp; Jun Mitani</strong><br>Journal for Geometry and Graphics, 28(2), 199–212, 2024.</p>
+  <p><a class="paper-link" href="https://www.heldermann.de/JGG/JGG28/JGG282/jgg28018.htm" target="_blank" rel="noopener noreferrer" aria-label="View publication on the publisher’s website in a new tab">View publication on the publisher’s website</a></p>
+  <p>Four elliptical creases meet in pairs at two points inside the sheet. Starting at those points, the model builds the fold one triangle or quadrilateral at a time.</p>
+  <p><strong>Base</strong> uses a fine 2° step. <strong>GH</strong> restores the 14° sampling and angles saved in Grasshopper. <strong>A–D</strong> use the parameters in Table 1 for the four models in Figure 14.</p>
+  <p>Here φ is measured in the opposite direction to Grasshopper’s Beta. The outer panels are approximate. Under Layers, the gap angle error measures how closely the triangular panels close.</p>
+</dialog>
+<noscript>Enable JavaScript to explore this interactive origami model.</noscript>
+<script>
+(() => {
+'use strict';
+/* Ellipse.gh and Safary, Shafieasl & Mitani, §§4.1–4.3.
+   p and q run from the shared tip along the inner and outer crease.
+   r is the boundary reached by the rulings from q. Rotate 180° about
+   the z axis for the second half of the sheet. */
+const {pattern, solve} = (() => {
+  const rad = Math.PI / 180;
+  const add = (a,b) => [a[0]+b[0], a[1]+b[1], a[2]+b[2]];
+  const sub = (a,b) => [a[0]-b[0], a[1]-b[1], a[2]-b[2]];
+  const mul = (a,k) => [a[0]*k, a[1]*k, a[2]*k];
+  const dot = (a,b) => a[0]*b[0]+a[1]*b[1]+a[2]*b[2];
+  const norm = a => Math.sqrt(dot(a,a));
+  const unit = a => mul(a,1/norm(a));
+  const det = (a,b) => a[0]*b[1]-a[1]*b[0];
+  const cross = (a,b) => [a[1]*b[2]-a[2]*b[1], a[2]*b[0]-a[0]*b[2], det(a,b)];
+  const opp = a => [-a[0], -a[1], a[2]];
+  const angle = (a,b) => Math.atan2(norm(cross(a,b)),dot(a,b))/rad;
+  function rotate(v,u,deg) {
+    const k=unit(u), c=Math.cos(deg*rad), s=Math.sin(deg*rad);
+    return add(add(mul(v,c),mul(cross(k,v),s)),mul(k,dot(k,v)*(1-c)));
+  }
+
+  // Keep the quarter-turn and penultimate samples of the GH ellipses.
+  function angles(step) {
+    if(!(step>0)) throw Error('Choose a positive sampling step.');
+    const list=[0,90,179,180];
+    for(let i=1; i*step<180-1e-6; i++) list.push(i*step);
+    return list.sort((a,b)=>a-b).filter((t,i,v)=>!i || t-v[i-1]>1e-6);
+  }
+  function pattern({boundary:B, crease:C}) {
+    const a=B.major/2, b=a*B.minor, L=[a*B.xv,b*B.yv,0], R=opp(L);
+    const polar = v => Math.hypot(v[0]/a,v[1]/b);
+    const half=angles(B.sliceAngle).map(t=>[a*Math.cos(rad*t),b*Math.sin(rad*t),0]);
+    const rim=half.concat(half.slice(1).map(opp));
+    const arc = (deg,step) => {
+      const c=Math.cos(rad*deg),s=Math.sin(rad*deg);
+      return angles(step).map(t=>{
+        const x=C.major/2*(Math.cos(t*rad)-1), y=C.major/2*C.minor*Math.sin(t*rad);
+        return [L[0]+c*x-s*y,L[1]+s*x+c*y,0];
+      });
+    };
+    function clip(u,v) {
+      const d=sub(v,u);
+      for(let i=1;i<rim.length;i++){
+        const w=sub(rim[i],rim[i-1]), o=sub(rim[i-1],u), denom=det(d,w);
+        if(Math.abs(denom)<1e-12) continue;
+        const t=det(o,w)/denom, k=det(o,d)/denom;
+        if(t>1e-8 && t<=1+1e-8 && k>=-1e-8 && k<=1+1e-8) return add(u,mul(d,t));
+      }
+    }
+    const step=C.sliceAngle, rot=C.baseRotation, inner=rot+C.innerRotation;
+    const outerArc=arc(rot,step), innerArc=arc(inner,step);
+    const count=pts=>pts.findIndex(v=>polar(v)**2>=1-1e-5)-1;
+    const n=count(outerArc), m=count(innerArc);
+    if(n<0 || m<0) throw Error('Increase the crease diameter to reach the boundary.');
+    if(n<2 || m<1) throw Error('Reduce the crease step to sample both arcs.');
+    function trim(pts) {
+      const out=pts.slice(0,n), u=out[n-1];
+      if(u && polar(u)<1){
+        for(let j=n;j<pts.length;j++){
+          const tip=clip(u,pts[j]);
+          if(tip) return out.concat([tip]);
+        }
+      }
+      throw Error('Reduce the sampling step or adjust the crease angles.');
+    }
+    const q=trim(outerArc), p=trim(m===n ? innerArc : arc(inner,step*m/n));
+    const r=q.map((v,i)=>i===n ? v : mul(v,1/polar(v)));
+    const orient=(x,y,z)=>det(sub(y,x),sub(z,x));
+    for(let i=0;i<n;i++){
+      if(orient(R,p[i],p[i+1])<=1e-9 ||
+         orient(p[i],p[i+1],q[i+1])>=-1e-9 ||
+         (i && orient(p[i],p[i+1],q[i])>=-1e-9) ||
+         orient(q[i],q[i+1],p[i+1])<=1e-9 ||
+         orient(q[i],q[i+1],r[i])>=-1e-9 ||
+         orient(q[i],r[i+1],r[i])>=-1e-9 ||
+         orient(L,r[0],opp(p[n]))>=-1e-9)
+        throw Error('Creases or rulings cross. Adjust the rotations or tip position.');
+    }
+    return {a,b,rim,n,p,q,r,gapError:0};
+  }
+
+  // Coordinates in the two adjacent edge directions transport the fourth
+  // corner of each planar quad without adding a diagonal crease.
+  function carry(d,o,a,b,O,A,B) {
+    const v=sub(d,o), x=sub(a,o), y=sub(b,o), k=det(x,y);
+    return add(O,add(mul(sub(A,O),det(v,y)/k),mul(sub(B,O),det(x,v)/k)));
+  }
+
+  // A fixed-length edge with two prescribed sector angles is an intersection
+  // of two cones. The sign selects the continuous folded branch.
+  function cone(a,b,length,da,db,sign) {
+    const x=unit(a), y=unit(b), z=unit(cross(x,y)), t=cross(z,x);
+    const h=Math.sqrt(Math.max(0,length*length-da*da));
+    const u=(db-da*dot(x,y))/dot(y,t);
+    const v=Math.max(-h,Math.min(h,u));
+    return add(mul(x,da),add(mul(t,v),mul(z,sign*Math.sqrt(Math.max(0,h*h-v*v)))));
+  }
+  function solve(flat,alpha,beta,gh=false) {
+    if(!alpha && !beta) return flat;
+    const {p,q,r,n}=flat, L=p[0], R=opp(L), axis=sub(R,L);
+    const first=rotate(p[1],axis,beta);
+    // A translated seed can flip its normal when the flap is nearly flat
+    // compared to the tilt. Ease into the rotated seed in that limit.
+    const ratio=gh?Math.min(1,Math.max(0,(Math.abs(alpha)/Math.max(1e-10,Math.abs(beta))-.8)/1.7)):0;
+    const weight=ratio*ratio*(3-2*ratio);
+    const blend=(a,b)=>a+(b-a)*weight;
+    const moved=add(q[1],sub(first,p[1]));
+    const seed=rotate(q[1],axis,beta).map((v,i)=>blend(v,moved[i]));
+    const P=[L,first], Q=[L,add(L,rotate(sub(seed,L),sub(first,L),alpha))];
+    const sign=Math.sign(alpha) || -Math.sign(beta);
+    for(let i=1;i<n;i++){
+      const d=sub(p[i+1],p[i]), a=sub(Q[i],P[i]), b=sub(R,P[i]);
+      const da=dot(d,unit(sub(q[i],p[i]))), db=blend(dot(d,unit(sub(R,p[i]))),dot(d,unit(b)));
+      const v=!alpha ? rotate(d,axis,beta) : cone(a,b,norm(d),da,db,sign);
+      P.push(add(P[i],v));
+      Q.push(carry(q[i+1],p[i],p[i+1],q[i],P[i],P[i+1],Q[i]));
+    }
+    const base=sub(q[1],L), tip=sub(opp(p[n]),L), d=sub(r[0],L);
+    const A=sub(Q[1],L), B=sub(opp(P[n]),L);
+    const da=blend(dot(d,unit(base)),dot(rotate(d,[0,0,1],angle(d,A)-angle(d,base)),unit(A)));
+    const v=cone(A,B,norm(d),da,dot(d,unit(tip)),Math.sign(alpha - 2*beta)||sign);
+    const gapError=Math.abs(angle(v,B)-angle(d,tip));
+    const T=[add(L,v)];
+    for(let i=0;i<n-1;i++){
+      if(gh) {
+        // The original findVertex branch uses the two measured edge lengths.
+        const x=sub(Q[i+1],T[i]), u=unit(x), y=sub(Q[i],T[i]);
+        const t=unit(sub(y,mul(u,dot(y,u)))), len=norm(sub(r[i+1],r[i]));
+        const side=norm(sub(r[i+1],q[i+1])), a=(len*len-side*side+dot(x,x))/(2*norm(x));
+        const candidate=add(T[i],sub(mul(u,a),mul(t,Math.sqrt(Math.max(0,len*len-a*a)))));
+        // Near the tip, very short rulings can cross the crease as length
+        // errors accumulate. In this case retain the ruling length and at
+        // least half its original angle to the crease in this panel's plane.
+        const edge=unit(sub(Q[i+1],Q[i]));
+        const outward=unit(sub(mul(edge,dot(y,edge)),y));
+        const ray=sub(candidate,Q[i+1]);
+        const sector=Math.atan2(dot(ray,outward),dot(ray,edge));
+        const minSector=angle(sub(q[i+1],q[i]),sub(r[i+1],q[i+1]))*rad/2;
+        if(sector<minSector){
+          const dir=add(mul(edge,Math.cos(minSector)),mul(outward,Math.sin(minSector)));
+          T.push(add(Q[i+1],mul(dir,side)));
+        }else T.push(candidate);
+      } else {
+        T.push(carry(r[i+1],q[i],q[i+1],r[i],Q[i],Q[i+1],T[i]));
+      }
+    }
+    T.push(Q[n]);
+    if(!Number.isFinite(gapError+norm(T[n-1]))) throw Error('Adjust the fold angles to separate the faces.');
+    return {...flat,p:P,q:Q,r:T,gapError};
+  }
+  return {pattern,solve};
+})();
+const add=(a,b)=>[a[0]+b[0],a[1]+b[1],a[2]+b[2]];
+const sub=(a,b)=>[a[0]-b[0],a[1]-b[1],a[2]-b[2]];
+const mul=(a,k)=>[a[0]*k,a[1]*k,a[2]*k];
+const dot=(a,b)=>a[0]*b[0]+a[1]*b[1]+a[2]*b[2];
+const det=(a,b)=>a[0]*b[1]-a[1]*b[0];
+const cross=(a,b)=>[a[1]*b[2]-a[2]*b[1],a[2]*b[0]-a[0]*b[2],det(a,b)];
+const len=a=>Math.sqrt(dot(a,a));
+const unit=a=>mul(a,1/(len(a)||1));
+const mix=(a,b,t)=>add(mul(a,1-t),mul(b,t));
+const opposite=([x,y,z])=>[-x,-y,z];
+const clamp=(v,a=0,b=1)=>Math.min(b,Math.max(a,v));
+
+// Return points on the four curved end caps. Intersect a ruling with the
+// boundary in the plane and apply that same parameter on the folded sheet.
+function capPoints(flat,model,N,gap){
+  const {n,rim}=flat;
+  function knots(m){
+    const A=gap ? opposite(m.p[n]) : m.p[n], B=gap ? m.r[0] : m.q[n];
+    return [A,B,gap?m.p[0]:m.p[n-1],gap?m.p[0]:m.q[n-1]];
+  }
+  const [a,b,c,d]=knots(flat), [A,B,C,D]=knots(model);
+  const arc=[A];
+  for(let i=1;i<N;i++){
+    const f=i/N, u=mix(a,b,f), v=sub(u,mix(c,d,f));
+    let t=Infinity;
+    for(let j=1;j<rim.length;j++){
+      const w=sub(rim[j],rim[j-1]), delta=sub(rim[j-1],u), div=det(v,w);
+      if(Math.abs(div)<1e-12) continue;
+      const k=det(delta,v)/div, h=det(delta,w)/div;
+      if(k>=-1e-7 && k<=1+1e-7 && h>=-1e-7) t=Math.min(t,Math.max(0,h));
+    }
+    const U=mix(A,B,f);
+    arc.push(Number.isFinite(t) ? add(U,mul(sub(U,mix(C,D,f)),t)) : U);
+  }
+  arc.push(B);
+  return arc;
+}
+
+function sheet(flat,model,options){
+  const {p,q,r,n}=model;
+  const wings=capPoints(flat,model,options.N,false);
+  const ends=capPoints(flat,model,options.N,true);
+  const faces=[], creases=[], all=[];
+  const count=Math.floor(n*options.parts/100);
+  // The panels of a strip share normals only along their rulings.
+  // Keeping the strips separate leaves a sharp fold on each crease.
+  function strip(kind,rows,enabled){
+    const norms=rows.map(list=>unit(cross(sub(list[1],list[0]),sub(list.at(-1),list[0]))));
+    rows.forEach((points,j)=>{
+      all.push(...points);
+      if(!enabled || (j>=count && (kind==='inside'||kind==='wings')))return;
+      const nrm=norms[j];
+      const normals=points.map(p=>{
+        if(!options.smooth || (kind==='inside' && p===points[0]))return nrm;
+        for(const k of [j-1,j+1]){
+          if(rows[k]?.includes(p))return unit(add(nrm,norms[k]));
+        }
+        return nrm;
+      });
+      faces.push({points,normals,nrm,kind});
+    });
+  }
+  for(const flip of [false,true]){
+    const tr=pt=>flip?opposite(pt):pt;
+    const P=p.map(tr),Q=q.map(tr),R=r.map(tr), V=opposite(P[0]);
+    Q[0]=P[0]; R[n]=Q[n];
+    const inner=[], wing=[], outer=[];
+    for(let j=0;j<n;j++){
+      inner.push([V,P[j],P[j+1]]);
+      wing.push(j ? [P[j],Q[j],Q[j+1],P[j+1]] : [P[0],Q[1],P[1]]);
+      outer.push(j<n-1 ? [Q[j],R[j],R[j+1],Q[j+1]] : [Q[j],R[j],Q[n]]);
+      if((options.inside||options.wings)&&j<count)creases.push([P[j],P[j+1]]);
+      if(options.outside || (options.wings&&j<count))creases.push([Q[j],Q[j+1]]);
+    }
+    strip('inside',inner,options.inside);
+    strip('wings',wing,options.wings);
+    strip('outside',outer,options.outside);
+    strip('gaps',[[P[0],opposite(P[n]),R[0]]],options.gaps);
+    if(options.caps){
+      for(const arc of [wings,ends]){
+        const side=arc.map(tr);
+        for(let j=1;j<side.length-1;j++)strip('caps',[[side[0],side[j],side[j+1]]],true);
+      }
+    }
+  }
+  return {faces,all,creases};
+}
+
+// Two-sided matte paper. Cache the fibre tint, warm highlights and cool
+// shadow tones in a small lookup table for the software depth renderer.
+const papers=[
+  ['Ivory', [248,239,218]], ['Ochre',[239,175,86]], ['Clay',[218,121,93]],
+  ['Sage',[143,174,154]], ['Slate blue',[132,163,201]]
+];
+function paperRamp(tint) {
+  const table = new Uint8ClampedArray(4*384);
+  for(let i=0;i<384;i++){
+    const u=i/234;
+    for(let c=0;c<3;c++){
+      const base=tint[c], shade=[9,11,16][c];
+      table[4*i+c]=u<1 ? shade+(base-shade)*u : base+(255-base)*clamp((u-1)*1.65);
+    }
+    table[4*i+3]=255;
+  }
+  return table;
+}
+const ramps=papers.map(p=>paperRamp(p[1]));
+
+const scratch=document.createElement('canvas'), buffer=scratch.getContext('2d');
+let zbuf,ink,pixels;
+// Scan-convert triangles with a depth buffer. Shared edges remain watertight,
+// even when viewed from below or when several folded patches overlap.
+function triangle(a,b,c,w,h){
+  if(b.y<a.y)[a,b]=[b,a];
+  if(c.y<a.y)[a,c]=[c,a];
+  if(c.y<b.y)[c,b]=[b,c];
+  const y1=b.y-a.y, y2=c.y-a.y, x1=b.x-a.x, x2=c.x-a.x;
+  const D=x1*y2-x2*y1;
+  if(Math.abs(D)<1e-8)return;
+  const dZx=((b.z-a.z)*y2-(c.z-a.z)*y1)/D, dZy=((c.z-a.z)*x1-(b.z-a.z)*x2)/D;
+  const dLx=((b.l-a.l)*y2-(c.l-a.l)*y1)/D, dLy=((c.l-a.l)*x1-(b.l-a.l)*x2)/D;
+  const from=Math.max(0,Math.ceil(a.y)),to=Math.min(h,Math.ceil(c.y));
+  for(let y=from;y<to;y++){
+    const u=y-a.y;
+    const xL=a.x+x2*u/y2, xR=y<b.y ? a.x+x1*u/y1 : b.x+(c.x-b.x)*(y-b.y)/(c.y-b.y);
+    const start=Math.max(0,Math.ceil(Math.min(xL,xR))),end=Math.min(w,Math.ceil(Math.max(xL,xR)));
+    let depth=a.z+dZx*(start-a.x)+dZy*u, light=a.l+dLx*(start-a.x)+dLy*u;
+    for(let x=start,k=y*w+start;x<end;x++,k++,depth+=dZx,light+=dLx){
+      if(depth>zbuf[k]){zbuf[k]=depth;ink[k]=light;}
+    }
+  }
+}
+
+function stroke3D(a,b,w,h,width,amount){
+  const dx=b.x-a.x,dy=b.y-a.y,dz=b.z-a.z, l2=dx*dx+dy*dy;
+  if(!l2)return;
+  const step=Math.max(1,Math.ceil(Math.sqrt(l2)));
+  const min=width+0.5;
+  for(let j=0;j<=step;j++){
+    const u=j/step,x=a.x+u*dx,y=a.y+u*dy;
+    for(let yy=Math.max(0,Math.ceil(y-min));yy<=Math.min(h-1,y+min);yy++){
+      for(let xx=Math.max(0,Math.ceil(x-min));xx<=Math.min(w-1,x+min);xx++){
+        const t=clamp(((xx-a.x)*dx+(yy-a.y)*dy)/l2);
+        const r=Math.hypot(xx-a.x-t*dx,yy-a.y-t*dy);
+        const k=yy*w+xx;
+        if(r<min && a.z+dz*t>=zbuf[k]-min*2.2){
+          ink[k]=Math.min(ink[k],amount+(1-clamp(min-r))*120);
+        }
+      }
+    }
+  }
+}
+
+// Horizon shading in screen space. Compare opposite depth slopes at several
+// radii to distinguish curved valleys from an inclined, planar sheet.
+function occlusion(w,h,radius,quality) {
+  const fast=quality<1.6;
+  const stride=fast?3:Math.max(2,Math.round(quality*1.38));
+  const l=Math.ceil(w/stride),m=Math.ceil(h/stride);
+  const shade=new Float32Array(l*m), rays=[];
+  const count=fast?12:28;
+  for(let a=0;a<(fast?2:12);a++){
+    for(let j=0;j<count;j++){
+      const d=radius*Math.pow(.20+.86*((j+.5)/count),2.5);
+      const t=j*2.4+a*.89;
+      const x=Math.round(Math.max(1.75,d)*Math.cos(t));
+      const y=Math.round(Math.max(1.75,d)*Math.sin(t));
+      rays.push([x+y*w,x*x+y*y,Math.abs(x),Math.abs(y)]);
+    }
+  }
+  for(let j=0;j<m;j++){
+    const y=j*stride;
+    for(let i=0;i<l;i++){
+      const x=i*stride, k=y*w+x, z=zbuf[k];
+      if(z<-1e8)continue;
+      let ao=0;
+      const start=((Math.imul(i+1,79397)^Math.imul(j+5,12907))>>>0)%(fast?2:12)*count;
+      for(let b=start;b<start+count;b++){
+        const r=rays[b], a=zbuf[k-r[0]], c=zbuf[k+r[0]];
+        if(x<r[2]||x>=w-r[2]||y<r[3]||y>=h-r[3]||a<-1e8||c<-1e8)continue;
+        const u=a-z,v=c-z;
+        if(u+v>1e-3)ao+=u/Math.sqrt(u*u+r[1])+v/Math.sqrt(v*v+r[1]);
+      }
+      shade[j*l+i]=Math.min(.56,ao*1.34/count);
+    }
+  }
+  if(!fast){
+    for(let y=1;y<m-1;y++){
+      for(let x=1,i=y*l+1;x<l-1;x++,i++){
+        shade[i]=.44*shade[i]+.14*(shade[i-1]+shade[i+1]+shade[i-l]+shade[i+l]);
+      }
+    }
+  }
+  for(let y=0;y<h;y++){
+    const j=y/stride|0,t=y/stride-j, k0=j*l,k1=Math.min(m-1,j+1)*l;
+    for(let i=0;i<l;i++){
+      const b=Math.min(i+1,l-1);
+      const v=shade[k0+i]*(1-t)+shade[k1+i]*t;
+      const u=shade[k0+b]*(1-t)+shade[k1+b]*t;
+      if(!v&&!u)continue;
+      const off=y*w+i*stride;
+      for(let k=0;k<stride&&i*stride+k<w;k++) ink[off+k]*=(1-v+(v-u)*k/stride);
+    }
+  }
+}
+
+// The paper fixes V1 and V2 symmetrically about O (sections 4.1 and 4.3).
+// Keep O at screen centre. Set the scale from a 3D radius once per design.
+// Neither the projected silhouette nor the raster resolution sets the zoom.
+function orbitFrame(W,H,view){
+  const {az,el,zoom}=view,ca=Math.cos(az),sa=Math.sin(az),ce=Math.cos(el),se=Math.sin(el);
+  const X=[ca,sa,0],Y=[-sa*se,ca*se,ce],Z=[sa*ce,-ca*ce,se];
+  const diameter=2*view.radius;
+  const fit=.95*Math.min(W,H)*zoom/diameter;
+  return {X,Y,Z,diameter,fit};
+}
+function raster(ctx,W,H,mesh,view,options,quality,thumb=false){
+  const {X,Y,Z,diameter,fit:orbitScale}=orbitFrame(W,H,view);
+  const se=Z[2];
+  let x0=Infinity,x1=-Infinity,y0=Infinity,y1=-Infinity;
+  for(const v of mesh.all){
+    const x=dot(v,X),y=dot(v,Y);
+    x0=Math.min(x0,x); x1=Math.max(x1,x); y0=Math.min(y0,y); y1=Math.max(y1,y);
+  }
+  const dx=x1-x0,dy=y1-y0;
+  // Only the static preset thumbnails use a tightly cropped frame.
+  const fit=thumb?Math.min(W*.91/dx,H*.88/dy):orbitScale;
+  if(!thumb && dy*fit<1.5){
+    // A sheet with no thickness has zero projected area exactly edge-on.
+    // Trace only the extents of visible panels at the same physical scale.
+    ctx.save();
+    ctx.translate(W/2,H/2);
+    ctx.strokeStyle='rgb('+papers[options.color][1].join(',')+')';
+    ctx.lineWidth=1.5;
+    ctx.beginPath();
+    for(const face of mesh.faces){
+      const along=face.points.map(p=>dot(p,X)*fit);
+      ctx.moveTo(Math.min(...along),0);
+      ctx.lineTo(Math.max(...along),0);
+    }
+    ctx.stroke();
+    ctx.restore();
+    return;
+  }
+  // Budget pixels for the occupied square, independent of the orbit angle.
+  const span=diameter*fit+8;
+  const area=Math.min(W,span)*Math.min(H,span);
+  const budget=quality<1.6?760000:3600000;
+  const scale=Math.min(quality,Math.sqrt(budget/area)),s=scale*fit;
+  const size=diameter*s;
+  const w=Math.ceil(Math.min(W*scale,thumb?dx*s+8:size+8));
+  const h=Math.ceil(Math.min(H*scale,thumb?dy*s+8:size+8));
+  if(w<=0 || h<=0)return;
+  if(scratch.width!==w||scratch.height!==h){
+    scratch.width=w;scratch.height=h;
+    pixels=buffer.createImageData(w,h);
+    ink=new Float32Array(w*h);zbuf=new Float32Array(w*h);
+  }else pixels.data.fill(0);
+  zbuf.fill(-1e9);
+  const ox=(w-1)/2-(thumb?(x0+x1)*s/2:0),oy=(h-1)/2+(thumb?(y0+y1)*s/2:0);
+  const project=v=>({x:ox+dot(v,X)*s,y:oy-dot(v,Y)*s,z:dot(v,Z)*s});
+  const lines=options.mode==='mesh';
+  const key=unit([-.68,.55*Math.tanh(se*5),.72]),fill=unit([.8,-.3,.3]);
+  function light(n,dir,p){
+    const x=dot(n,X)*dir, y=dot(n,Y)*dir, z=dot(n,Z)*dir;
+    const k=x*key[0]+y*key[1]+z*key[2], f=x*fill[0]+y*fill[1]+z*fill[2];
+    const rim=Math.pow(1-Math.abs(z),3);
+    return 66+148*Math.max(0,k)+27*Math.max(0,f)+22*rim+29*k-72*(p.y-oy)/size+24*p.z/size;
+  }
+  const edges=[];
+  for(const f of mesh.faces){
+    const dir=dot(f.nrm,Z)<0?-1:1;
+    const pts=f.points.map((v,j)=>{
+      const pt=project(v);
+      pt.l=light(f.normals[j],dir,pt);
+      return pt;
+    });
+    triangle(pts[0],pts[1],pts[2],w,h);
+    if(pts.length===4)triangle(pts[0],pts[2],pts[3],w,h);
+    if(lines)for(let i=0;i<pts.length;i++)edges.push([pts[i],pts[(i+1)%pts.length]]);
+  }
+  if(!thumb)occlusion(w,h,size*.13,scale);
+  if(lines)for(const [a,b] of edges)stroke3D(a,b,w,h,.43*scale,59);
+  const creaseStrength=(options.creases||lines)?1:options.creaseFade;
+  if(creaseStrength>0)for(const [a,b] of mesh.creases){
+    stroke3D(project(a),project(b),w,h,.73*scale,235-203*creaseStrength);
+  }
+
+  const ramp=ramps[options.color], data=pixels.data;
+  let hash=74623;
+  for(let i=0;i<ink.length;i++){
+    if(zbuf[i]<-1e8)continue;
+    hash=(Math.imul(hash,1664525)+1013904223)|0;
+    const j=Math.min(383,Math.max(0,ink[i]+(hash>>28)*.57))<<2;
+    data[i*4]=ramp[j]; data[i*4+1]=ramp[j+1]; data[i*4+2]=ramp[j+2]; data[i*4+3]=255;
+  }
+  buffer.putImageData(pixels,0,0);
+  const sw=w/scale,sh=h/scale,left=(W-sw)/2,top=(H-sh)/2;
+  ctx.imageSmoothingEnabled=true;ctx.imageSmoothingQuality=quality>1.6?'high':'low';
+  if(!thumb){
+    ctx.save();
+    const footprint=dx*fit, height=dy*fit;
+    ctx.translate(W*.5,H*.5+Math.min(H*.36,-y0*fit*.83));
+    ctx.scale(Math.min(footprint*.53,W*.5),Math.min(H*.14,Math.max(12,height*.22)));
+    const shadow=ctx.createRadialGradient(0,0,.02,0,0,1);
+    shadow.addColorStop(0,'rgba(0,0,0,.75)');shadow.addColorStop(.5,'rgba(0,0,0,.4)');shadow.addColorStop(1,'rgba(0,0,0,0)');
+    ctx.fillStyle=shadow;ctx.fillRect(-1,-1,2,2);ctx.restore();
+  }
+  ctx.drawImage(scratch,left,top,sw,sh);
+}
+const initial={
+  boundary:{major:87, minor:.60, sliceAngle:4, xv:.12, yv:.20},
+  crease:{major:74, minor:.48, sliceAngle:2, baseRotation:31,innerRotation:16},
+  alpha:42, beta:3, N:5, parts:100, gh:true
+};
+const studies=[
+  ['Base',42,-3,.6,.48,31,16],
+  ['A',23,2,.6,.48,45,16],
+  ['B',55,10,.6,.58,45,25],
+  ['C',40,10,.6,.3,30,20],
+  ['D',35,6,.9,.48,45,16],
+  ['GH',42,-3,.6,.48,31,16]
+];
+function preset(i){
+  const [,alpha,phi,ar,cr,baseRotation,innerRotation]=studies[i];
+  const gh=i===5||i===0;
+  return {...initial,alpha,beta:-phi,gh,boundary:{...initial.boundary,minor:ar},
+    crease:{...initial.crease,minor:cr,baseRotation,innerRotation,sliceAngle:i===5?14:2}};
+}
+const display={
+  mode:'surface', inside:true,wings:true,gaps:true,outside:true,caps:true,
+  smooth:true,creases:false,color:0,outline:true,arcs:true,fans:false,crossbars:false,
+  rays:false,bridges:false,wingCaps:false,gapCaps:false
+};
+const defaultView={az:-.285,el:.825,zoom:1,manual:false};
+// Orthographic drawing of the same clipped arcs used in the 3D solver.
+function drawPattern(ctx,W,H,flat,o,zoom) {
+  const {n,p,q,r,a,b,rim}=flat;
+  const s=zoom*.87*Math.min(W/(2*a),H/(2*b));
+  const stroke=(pts,color,width=1,dash=[])=>{
+    ctx.beginPath();
+    for(const v of pts)ctx.lineTo(v[0]*s,-v[1]*s);
+    ctx.setLineDash(dash);ctx.strokeStyle=color;ctx.lineWidth=width;ctx.stroke();
+  };
+  ctx.save();ctx.translate(W/2,H/2);ctx.lineJoin='round';ctx.lineCap='round';
+  const fine='#d1c6b16b';
+  if(o.outline){
+    stroke(rim,'#efe6d8',1.55);
+    ctx.fillStyle='#f2dfb408';ctx.fill();
+  }
+  const major=(pts,mountain)=>mountain ? stroke(pts,'#efc895',2.2,[.25,5]) : stroke(pts,'#9ccfea',1.8,[8,5]);
+  for(const mirror of [false,true]){
+    const map=v=>mirror?opposite(v):v;
+    const P=p.map(map),Q=q.map(map),R=r.map(map), V=opposite(P[0]);
+    if(o.fans)for(const pt of P)stroke([V,pt],fine,.85);
+    if(o.crossbars)for(let i=1;i<=n;i++)stroke([Q[i],P[i]],fine,.95);
+    if(o.rays) {
+      for(let i=0;i<(o.bridges?1:n);i++)stroke([Q[i],R[i]],fine);
+      stroke([opposite(P[n]),...R],fine);
+    }
+    for(const gap of [false,true]){
+      if(!(gap?o.gapCaps:o.wingCaps))continue;
+      const arc=capPoints(flat,flat,o.N,gap).map(map);
+      for(let j=1;j<o.N;j++)stroke([arc[j],mix(arc[0],arc[o.N],j/o.N)],fine);
+    }
+    if(o.arcs){
+      major(P,o.alpha>=0);major(Q,o.alpha<0);
+      ctx.fillStyle='#f4e6ce';ctx.beginPath();ctx.arc(P[0][0]*s,-P[0][1]*s,3.3,0,Math.PI*2);ctx.fill();
+      ctx.font='italic 16px Georgia,serif';ctx.fillText(mirror?'V₁':'V₂',P[0][0]*s+(mirror?-6:8),-P[0][1]*s+(mirror?-12:12));
+    }
+  }
+  ctx.restore();
+}
+const $=s=>document.querySelector(s);
+const $$=s=>Array.from(document.querySelectorAll(s));
+const icons={
+  cube:'<path d="M12 2 21 7V17L12 22 3 17V7Z M3 7 12 12 21 7 M12 12V22"/>',
+  mesh:'<path d="M12 2 21 7V17L12 22 3 17V7Z M3 7 12 12 21 7 M12 2V12L3 17M12 12 21 17M12 12V22"/>',
+  plan:'<ellipse cx="12" cy="12" rx="10" ry="7"/><path d="M2.3 13C7 9 12 8 13.5 10.5m-3 3C12 16 17 15 21.7 11"/>',
+  book:'<path d="M3 4Q8 3 12 6 16 3 21 4V19Q16 18 12 21 8 18 3 19Z M12 6V21"/>',
+  sliders:'<path d="M3 6H7M11 6H21M3 12H13M17 12H21M3 18H6M10 18H21"/><circle cx="9" cy="6" r="2"/><circle cx="15" cy="12" r="2"/><circle cx="8" cy="18" r="2"/>',
+  reset:'<path d="M3 4V10H9M3 10A9 9 0 1 1 5 18"/>',
+  play:'<path d="M7 4.8Q7 3.3 8.5 4.1L20 11.1Q21.4 12 20 12.9L8.5 19.9Q7 20.7 7 19.2Z"/>',
+  pause:'<path d="M6 5H10V19H6ZM14 5H18V19H14Z"/>',
+  plus:'<path d="M5 12H19M12 5V19"/>',minus:'<path d="M5 12H19"/>',
+  fit:'<path d="M3 9V4H8M16 4H21V9M21 15V20H16M8 20H3V15"/><circle cx="12" cy="12" r="3"/>',
+  expand:'<path d="M4 10V4H10M14 20H20V14M20 10V4H14M4 14V20H10"/>',
+  collapse:'<path d="M10 4V10H4M14 20V14H20M14 4V10H20M10 20V14H4"/>',
+  close:'<path d="m6 6 12 12M18 6 6 18"/>',
+  orbit:'<path d="M9 6.5C4.8 7 2 9.4 2 12c0 3.2 4.5 5.8 10 5.8s10-2.6 10-5.8c0-2.2-2.1-4.1-5.3-5M7 3l3 3.3L7.5 10"/><circle cx="12" cy="12" r="1.4"/>'
+};
+const icon=name=>'<svg aria-hidden="true" viewBox="0 0 24 24">'+icons[name]+'</svg>';
+$$('[data-icon]').forEach(e=>e.insertAdjacentHTML('afterbegin',icon(e.dataset.icon)));
+const stage=$('#stage'),ctx=stage.getContext('2d'),slider=$('#fold'),panel=$('.panel');
+const query=new URLSearchParams(location.search);
+const options={...display}, view={...defaultView};
+let config=preset(0), chosen=0, fold=clamp(parseFloat(query.get('fold')??1)||0);
+if(query.has('sa')){
+  config.crease.sliceAngle=clamp(Math.round(+query.get('sa')||2),1,45);
+  chosen=config.crease.sliceAngle===14?5:config.crease.sliceAngle===2?0:-1;
+  if(chosen===5) Object.assign(options,{smooth:false,fans:true,crossbars:true,rays:true});
+}
+let flat=prepareDesign(config),planZoom=1,frame=0,settle=0,animation=null,warning='';
+const reduced=matchMedia('(prefers-reduced-motion:reduce)').matches||query.get('still')==='1';
+const read=(p,path)=>path.split('.').reduce((obj,k)=>obj[k],p);
+function write(p,path,val){
+  const keys=path.split('.'),last=keys.pop();
+  keys.reduce((obj,key)=>obj[key],p)[last]=val;
+}
+const fields=[];
+const layerChecks=[];
+function sliderField(group,path,title,min,max,step=1,unit='',symbol='',tip=''){
+  const id=path.replace('.','-'), box=document.createElement('div');
+  box.className='param';
+  box.innerHTML='<div class="param-head"><label for="'+id+'">'+title+
+    (symbol?'<span class="symbol" aria-hidden="true">'+symbol+'</span>':'')+'</label>'+
+    '<span class="value"><input type="number" aria-label="'+title+' value"><span class="unit">'+unit+'</span></span></div>'+
+    '<input id="'+id+'" type="range" aria-label="'+title+'">';
+  if(tip)box.title=tip;
+  $('#'+group).append(box);
+  const range=box.querySelector('[type=range]'), input=box.querySelector('[type=number]');
+  const label=box.querySelector('label');
+  const symbolEl=box.querySelector('.symbol');
+  for(const el of [range,input]){el.min=min;el.max=max;el.step=step;}
+  const sign=()=>path==='beta'&&!config.gh?-1:1;
+  function update(){
+    if(path==='beta'){
+      const which=config.gh?'Seed angle':'Seed tilt';
+      label.firstChild.data=which;
+      symbolEl.textContent=config.gh?'β':'φ';
+      input.setAttribute('aria-label',which+' value');range.setAttribute('aria-label',which);
+      box.title=config.gh?'Grasshopper Beta, measured around the line between the tips.':'The paper’s tilt angle φ is the negative of Grasshopper Beta.';
+      input.min=range.min=config.gh?-45:-3;
+      input.max=range.max=config.gh?3:45;
+    }
+    const val=read(config,path)*sign();
+    range.value=val;
+    const str=val.toFixed(step<1?2:0);
+    input.value=str;
+    box.style.setProperty('--offset',(str.length*.3+.05)+'em');
+    range.style.setProperty('--p',100*(val-range.min)/(range.max-range.min)+'%');
+    range.setAttribute('aria-valuetext',str+unit);
+  }
+  function apply(v){
+    if(!Number.isFinite(v)){update();return;}
+    const value=+(step*Math.round(clamp(v,+range.min,+range.max)/step)).toFixed(2);
+    changeParam(path,value*sign());
+    update();
+  }
+  range.addEventListener('input',()=>apply(+range.value));
+  input.addEventListener('focus',()=>input.select());
+  input.addEventListener('change',()=>apply(input.valueAsNumber));
+  input.addEventListener('keydown',e=>{
+    if(e.key==='Enter'){e.preventDefault();input.blur();}
+    if(e.key==='Escape'){update();input.blur();}
+  });
+  fields.push(update);
+}
+function check(parent,key,label,callback=null){
+  const row=document.createElement('label');row.className='check';
+  row.innerHTML=label+'<input type="checkbox" role="switch">';
+  const input=row.querySelector('input');
+  input.id=key;
+  input.addEventListener('change',()=>{
+    if(callback)callback(input.checked);
+    else {options[key]=input.checked;updateLayers();schedule();}
+  });
+  $(parent).append(row);layerChecks.push(()=>{input.checked=key==='gh'?config.gh:options[key];});
+  return row;
+}
+function group(label){
+  const el=document.createElement('h3');el.className='group-title caps';
+  el.textContent=label;el.style.marginBottom='0';$('#layers').append(el);
+}
+sliderField('shape','alpha','Flap angle',-80,80,1,'°','α','Fold of the first wing about its crease.');
+sliderField('shape','beta','Seed angle',-45,3,1,'°','β');
+sliderField('shape','boundary.minor','Sheet ratio',.01,1,.01,'','','Minor axis divided by major axis of the sheet.');
+sliderField('shape','crease.minor','Crease ratio',.01,1,.01,'','','Minor axis divided by major axis of the crease ellipse.');
+sliderField('shape','crease.baseRotation','Base rotation',0,80,1,'°','ψ₁');
+sliderField('shape','crease.innerRotation','Inner rotation',0,80,1,'°','ψ₂','Additional rotation of the inner crease.');
+sliderField('geometry','boundary.major','Sheet major axis',10,101);
+sliderField('geometry','crease.major','Crease major axis',10,101);
+sliderField('geometry','boundary.xv','Tip position X',.01,.49,.01,'','','Fraction of the sheet’s horizontal radius.');
+sliderField('geometry','boundary.yv','Tip position Y',.01,.49,.01,'','','Fraction of the sheet’s vertical radius.');
+sliderField('geometry','boundary.sliceAngle','Boundary step',1,29,1,'°');
+sliderField('geometry','crease.sliceAngle','Crease step',1,45,1,'°');
+sliderField('geometry','N','Rim subdivisions',5,20,1,'','N');
+check('#geometry','gh','Grasshopper construction',on=>changeParam('gh',on));
+$('#geometry').insertAdjacentHTML('beforeend','<p class="explain">The saved Grasshopper model uses a 14° crease step. Smaller steps add more faces. Switch off the Grasshopper construction to use the paper’s seed rotation and tilt convention.</p>');
+
+check('#layers','inside','Inside fans');
+check('#layers','wings','Wings');
+check('#layers','gaps','Triangular gaps');
+check('#layers','outside','Outer panels');
+check('#layers','caps','Curved ends');
+sliderField('layers','parts','Inside and wing extent',0,100,1,'%');
+check('#layers','smooth','Smooth shading');
+check('#layers','creases','Crease lines');
+const surfaceLayers=$$('#layers > *');
+for(const [key,name] of [['outline','Boundary'],['arcs','Creases'],['fans','Inside rulings'],['crossbars','Wing rulings'],['rays','Outer rulings'],['bridges','Gaps only'],['wingCaps','Wing end rulings'],['gapCaps','Gap end rulings']]){
+  check('#layers',key,name,on=>{
+    options[key]=on;
+    if(key==='bridges'&&on)options.rays=true;
+    if(key==='rays'&&!on)options.bridges=false;
+    changeMode('pattern');
+  });
+}
+const patternLayers=$$('#layers > *').slice(surfaceLayers.length);
+group('Model measurements');
+$('#layers').insertAdjacentHTML('beforeend','<div class="stats"><p>Visible faces <b id="faceCount"></b></p><p>Flat area <b id="area"></b></p><p>Projected area <b id="projected"></b></p><p>Projection ratio <b id="ratio"></b></p><p>Gap angle error <b id="error"></b></p><p id="ghReading">GH shadow ratio <b id="ghRatio"></b></p></div><p class="explain">Areas sum the full panels in square model units, excluding the curved ends. Projection is onto the original sheet plane.</p><p class="explain" id="ghNote">The GH ratio reproduces the script’s triangle order and can exceed 100%. The projection ratio uses a diagonal to split each panel.</p>');
+function updateLayers(){
+  layerChecks.forEach(f=>f());
+  const plan=options.mode==='pattern';
+  surfaceLayers.forEach(el=>el.hidden=plan);
+  patternLayers.forEach(el=>el.hidden=!plan);
+  $('.paper').hidden=plan;
+  $('#ghReading').hidden=!config.gh||plan;
+  $('#ghNote').hidden=!config.gh||plan;
+  if(options.mode==='mesh'){
+    $('#smooth').checked=false;
+    $('#creases').checked=true;
+  }
+  for(const key of ['smooth','creases']){
+    const control=$('#'+key);
+    control.disabled=options.mode==='mesh';
+    control.parentElement.style.opacity=control.disabled?'.55':'1';
+  }
+}
+const names=['Smooth original','Paper · Figure 14a','Paper · Figure 14b','Paper · Figure 14c','Paper · Figure 14d','Grasshopper'];
+for(const i of [0,5,1,2,3,4]){
+  const button=document.createElement('button');
+  button.className='choice';button.dataset.id=i;button.title=names[i];
+  button.setAttribute('aria-label',names[i]+' preset');
+  const canvas=document.createElement('canvas');
+  canvas.width=144;canvas.height=98;
+  const p=preset(i),f=pattern(p),m=solve(f,p.alpha,p.beta,p.gh);
+  const settings={...display,...p,smooth:i!==5};
+  raster(canvas.getContext('2d'),144,98,sheet(f,m,settings),{az:-.3,el:.74,zoom:1,radius:f.a},settings,1,true);
+  button.append(canvas,studies[i][0]);
+  button.onclick=()=>loadPreset(i);
+  $('#choices').append(button);
+}
+papers.forEach(([name,rgb],i)=>{
+  const b=document.createElement('button');
+  b.title=name;b.className='swatch';b.setAttribute('aria-label',name);
+  b.style.setProperty('--paint','rgb('+rgb.join(',')+')');
+  b.onclick=()=>{options.color=i;sync();schedule();};
+  $('#swatches').append(b);
+});
+const tabbar=$('.tabs');
+panel.addEventListener('scroll',()=>{
+  const pin=panel.scrollTop>0 && tabbar.getBoundingClientRect().top-panel.getBoundingClientRect().top<=parseFloat(getComputedStyle(panel).paddingTop)+2;
+  tabbar.classList.toggle('pinned',pin);
+},{passive:true});
+const tabs=$$('[role=tab]');
+function setTab(tab){
+  for(const button of tabs){
+    const selected=button===tab;
+    button.setAttribute('aria-selected',selected);
+    button.tabIndex=selected?0:-1;
+    $('#'+button.getAttribute('aria-controls')).hidden=!selected;
+  }
+  panel.scrollTop=0;
+  schedule();
+}
+tabs.forEach((tab,i)=>{
+  tab.onclick=()=>setTab(tab);
+  tab.onkeydown=e=>{
+    if(['ArrowLeft','ArrowRight','Home','End'].includes(e.key)){
+      e.preventDefault();
+      const next=tabs[e.key==='Home'?0:e.key==='End'?2:(i+(e.key==='ArrowLeft'?2:1))%3];
+      setTab(next);next.focus();
+    }
+  };
+});
+function syncFold(){
+  slider.value=Math.round(fold*1000);
+  slider.style.setProperty('--p',fold*100+'%');
+  $('#percent').value=Math.round(fold*100)+'%';
+  slider.setAttribute('aria-valuetext',$('#percent').value);
+}
+function sync(){
+  fields.forEach(f=>f());updateLayers();
+  $('#presetName').textContent=chosen>=0?names[chosen]:'Custom';
+  $$('.choice').forEach(b=>b.setAttribute('aria-pressed',+b.dataset.id===chosen));
+  $$('.swatch').forEach((b,i)=>b.setAttribute('aria-pressed',i===options.color));
+  $$('[data-mode]').forEach(b=>b.setAttribute('aria-pressed',b.dataset.mode===options.mode));
+  const plan=options.mode==='pattern';
+  stage.classList.toggle('plan',plan);
+  $('#legend').hidden=!plan||!options.arcs;$('#hint').hidden=plan;
+  stage.setAttribute('aria-label',plan?'Flat crease pattern. Dots mark mountains and dashes mark valleys.':'3D model. Drag or use arrow keys to orbit. Use plus and minus to zoom and Home to reset the view.');
+  syncFold();
+}
+function regular(model){
+  for(const curve of [model.p,model.q,model.r]){
+    let turn=0;
+    for(let j=0;j<curve.length;j++){
+      if(!(len(curve[j])<model.a*1.45))return false;
+      if(j>0&&j<curve.length-1){
+        const a=unit(sub(curve[j-1],curve[j])),b=unit(sub(curve[j],curve[j+1]));
+        turn+=Math.acos(clamp(dot(a,b),-1,1));
+      }
+    }
+    if(turn>(curve===model.r?Math.PI*2:4.85))return false;
+  }
+  return true;
+}
+function prepareDesign(params){
+  const design=pattern(params);
+  // The flat semimajor axis bounds the standard presets. Allow room for
+  // custom folds that project beyond it, even when some layers are hidden.
+  let radius=design.a;
+  for(const t of [1,.8,.5,.2]){
+    const m=solve(design,params.alpha*t,params.beta*t,params.gh);
+    if(!regular(m))throw Error('This fold doubles back. Reduce the flap angle or seed tilt.');
+    for(const path of [m.p,m.q,m.r,capPoints(design,m,params.N,false),capPoints(design,m,params.N,true)]){
+      for(const point of path)radius=Math.max(radius,len(point));
+    }
+  }
+  design.orbitRadius=radius;
+  return design;
+}
+function changeParam(path,value){
+  if(animation?.intro)fold=1;
+  stop();
+  warning='';
+  const previous=read(config,path);
+  if(value===previous){syncFold();schedule();return;}
+  write(config,path,value);
+  try{
+    flat=prepareDesign(config);
+    chosen=-1;
+    if(['alpha','beta'].includes(path)){
+      if(fold===0)fold=1;
+      if(options.mode==='pattern')options.mode='surface';
+    }
+    if(path==='parts'&&options.mode==='pattern')options.mode='surface';
+  }catch(e){
+    write(config,path,previous);
+    warning=e.message+' Last valid value kept.';
+  }
+  sync();schedule(true);
+}
+function loadPreset(i){
+  stop();warning='';chosen=i;config=preset(i);flat=prepareDesign(config);fold=1;
+  Object.assign(options,{inside:true,wings:true,gaps:true,outside:true,caps:true,smooth:i!==5});
+  last3D=1;
+  Object.assign(options,{outline:true,arcs:true,fans:i===5,crossbars:i===5,rays:i===5,bridges:false,wingCaps:false,gapCaps:false});
+  if(options.mode==='pattern')fold=0;
+  fit();sync();schedule();
+}
+function changeMode(mode){
+  if(mode==='pattern'){
+    if(options.mode!=='pattern')last3D=animation?.intro ? 1 : fold;
+    stop();fold=0;
+  }else if(options.mode==='pattern')fold=last3D||1;
+  if(mode!==options.mode&&!$('#layers').hidden)panel.scrollTop=0;
+  options.mode=mode;
+  warning='';sync();schedule();
+}
+let last3D=fold;
+$$('[data-mode]').forEach(b=>b.onclick=()=>{
+  changeMode(b.dataset.mode);
+});
+$('#reset').onclick=()=>{Object.assign(options,display);loadPreset(0);setTab(tabs[0]);};
+$('#about').onclick=()=>{$('#paper').showModal();};
+$('#close').onclick=()=>$('#paper').close();
+$('#paper').onclick=e=>{if(e.target===$('#paper')&&e.target.matches('dialog')){
+  const r=e.target.getBoundingClientRect();
+  if(e.clientX<r.left||e.clientX>r.right||e.clientY<r.top||e.clientY>r.bottom)e.target.close();
+}};
+function modelArea(m,ghOrder=false){
+  const {p,q,r,n}=m;
+  const tri=(a,b,c)=>Math.abs(det(sub(b,a),sub(c,a)))/2;
+  const quad=(a,b,c,d)=>tri(a,b,c)+tri(a,c,d);
+  let area=tri(opposite(p[n]),p[0],r[0]);
+  for(let j=0;j<n;j++){
+    area+=tri(opposite(p[0]),p[j],p[j+1]);
+    if(ghOrder){
+      // Preserve the original GH area readout for comparison only.
+      area+=j===0?tri(p[0],q[1],p[1]):quad(p[j],p[j+1],q[j],q[j+1]);
+      area+=j===n-1?tri(q[j],q[j+1],r[j]):quad(q[j],q[j+1],r[j],r[j+1]);
+    }else{
+      area+=quad(p[j],p[j+1],q[j+1],q[j]);
+      area+=quad(q[j],q[j+1],r[j+1],r[j]);
+    }
+  }
+  return 2*area;
+}
+function metrics(model,mesh){
+  if($('#layers').hidden)return;
+  const a=modelArea(flat),b=modelArea(model);
+  $('#faceCount').textContent=options.mode==='pattern'?'—':mesh.faces.length;
+  $('#area').textContent=a.toFixed(2);$('#projected').textContent=b.toFixed(2);
+  $('#ratio').textContent=(100*b/a).toFixed(2)+'%';
+  $('#error').textContent=model.gapError.toFixed(4)+'°';
+  if(config.gh)$('#ghRatio').textContent=(100*modelArea(model,true)/a).toFixed(2)+'%';
+}
+function camera(){
+  const t=view.manual ? 1 : fold*fold*(3-2*fold);
+  return {az:view.az*t,el:view.el*t+(1-t)*Math.PI/2,zoom:view.zoom,radius:flat.orbitRadius};
+}
+function draw(fast){
+  const W=stage.clientWidth,H=stage.clientHeight;
+  if(!W || !H)return;
+  const dpr=Math.min(2,devicePixelRatio||1);
+  const w=Math.round(W*dpr),h=Math.round(H*dpr);
+  if(w!==stage.width||h!==stage.height){stage.width=w;stage.height=h;}
+  ctx.setTransform(dpr,0,0,dpr,0,0);ctx.clearRect(0,0,W,H);
+  let msg=warning;
+  const plan=options.mode==='pattern';
+  const zoom=plan?planZoom:view.zoom;
+  $('#zoomVal').textContent=Math.round(zoom*100)+'%';
+  $('#minus').disabled=zoom<=.5;$('#plus').disabled=zoom>=2.6;
+  const o={...config,...options};
+  if(plan){
+    drawPattern(ctx,W,H,flat,o,zoom);
+    if(!o.outline&&!o.arcs&&!o.fans&&!o.crossbars&&!o.rays&&!o.wingCaps&&!o.gapCaps)msg='Choose a pattern layer to display.';
+    metrics(flat,null);
+  }else{
+    let model;
+    try{
+      model=solve(flat,config.alpha*fold,config.beta*fold,config.gh);
+      if(!regular(model))throw Error();
+    }catch{
+      model=flat;
+      msg='This fold is unstable. Showing the flat sheet. Try a smaller angle.';
+    }
+    if(!msg&&model.gapError>5)msg='Approximate closure · '+model.gapError.toFixed(1)+'° gap angle error';
+    if(o.mode==='mesh')o.smooth=false;
+    o.creaseFade=clamp(1-fold/.35);
+    const mesh=sheet(flat,model,o);
+    if(!mesh.faces.length)msg='Choose at least one surface layer or increase the extent.';
+    else {
+      raster(ctx,W,H,mesh,camera(),o,fast?1.5:Math.max(2,dpr*1.6));
+    }
+    metrics(model,mesh);
+  }
+  $('#notice').textContent=msg;$('#notice').hidden=!msg;
+}
+let fastFrame=false;
+function schedule(fast=false){
+  fastFrame=fast;
+  clearTimeout(settle);
+  if(fast)settle=setTimeout(()=>schedule(),120);
+  if(!frame) frame=requestAnimationFrame(tick);
+}
+function tick(now){
+  frame=0;
+  if(animation){
+    if(!animation.start)animation.start=now;
+    const u=clamp((now-animation.start)/animation.duration);
+    const ease=.5-.5*Math.cos(Math.PI*u);
+    fold=animation.from+(animation.to-animation.from)*ease;
+    if(u===1){
+      if(animation.returnTrip)animation={from:0,to:1,start:now,duration:1900};
+      else stop();
+    }
+    syncFold();
+  }
+  draw(!!animation||fastFrame);
+  if(animation)frame=requestAnimationFrame(tick);
+}
+const play=$('#play');
+function stop(){
+  if(!animation)return;
+  animation=null;play.innerHTML=icon('play');play.title='Play fold animation';play.setAttribute('aria-label',play.title);
+}
+function animate(intro=false){
+  if(options.mode==='pattern'){options.mode='surface';fold=0;sync();}
+  const back=fold>=.999;
+  animation={from:fold,to:back?0:1,returnTrip:back,duration:intro?1450:back?1800:Math.max(550,1900*(1-fold)),intro};
+  play.innerHTML=icon('pause');play.title='Pause animation';play.setAttribute('aria-label',play.title);
+  schedule();
+}
+play.onclick=()=>{if(animation){stop();schedule();}else animate();};
+slider.addEventListener('input',()=>{
+  stop();fold=+slider.value/1000;
+  if(options.mode==='pattern'&&fold>0){options.mode='surface';sync();}
+  syncFold();schedule(true);
+});
+function fit(){
+  Object.assign(view,defaultView);planZoom=1;schedule();
+}
+function zoomBy(amount){
+  if(options.mode==='pattern')planZoom=clamp(planZoom*amount,.5,2.6);
+  else view.zoom=clamp(view.zoom*amount,.5,2.6);
+  schedule(true);
+}
+$('#minus').onclick=()=>zoomBy(1/1.2);
+$('#plus').onclick=()=>zoomBy(1.2);
+$('#fit').onclick=fit;
+stage.ondblclick=fit;
+const focus=$('#focus');
+function togglePanel(){
+  const full=$('#app').classList.toggle('focus');
+  focus.setAttribute('aria-pressed',full);focus.title=full?'Show parameters':'Hide parameters';
+  focus.setAttribute('aria-label',focus.title);focus.innerHTML=icon(full?'collapse':'expand');schedule();
+}
+focus.onclick=togglePanel;
+document.addEventListener('keydown',e=>{
+  if(e.key==='Escape'&&!$('#paper').open&&$('#app').classList.contains('focus'))togglePanel();
+});
+function orbit(dx,dy){
+  if(options.mode==='pattern'||(!dx&&!dy))return;
+  // Take over the current pose exactly, including during the opening fold.
+  stop();
+  const {az,el}=camera();
+  view.manual=true;
+  view.az=az-dx*.006;
+  view.el=clamp(el-dy*.006,-Math.PI/2,Math.PI/2);
+  schedule(true);
+}
+stage.onkeydown=e=>{
+  switch(e.key){
+    case 'ArrowLeft': orbit(-16,0);break;
+    case 'ArrowRight': orbit(16,0);break;
+    case 'ArrowUp': orbit(0,-16);break;
+    case 'ArrowDown': orbit(0,16);break;
+    case '+':case '=':zoomBy(1.1);break;
+    case '-':zoomBy(1/1.1);break;
+    case 'Home':fit();break;
+    case ' ':play.click();break;
+    default:return;
+  }
+  e.preventDefault();
+};
+const pointers=new Map();
+function distance(){
+  const [a,b]=pointers.values();return Math.hypot(b[0]-a[0],b[1]-a[1]);
+}
+stage.onpointerdown=e=>{
+  if(e.button!==0)return;
+  stage.setPointerCapture(e.pointerId);
+  pointers.set(e.pointerId,[e.clientX,e.clientY]);stage.classList.add('held');
+};
+stage.onpointermove=e=>{
+  if(!pointers.has(e.pointerId))return;
+  const pt=pointers.get(e.pointerId),multi=pointers.size===2;
+  const d=multi?distance():0;
+  const dx=e.clientX-pt[0],dy=e.clientY-pt[1];
+  pt[0]=e.clientX;pt[1]=e.clientY;
+  if(pointers.size===1)orbit(dx,dy);
+  if(multi&&d>0)zoomBy(distance()/d);
+};
+function end(e){
+  pointers.delete(e.pointerId);
+  if(!pointers.size){stage.classList.remove('held');schedule();}
+}
+stage.onpointerup=stage.onpointercancel=stage.onlostpointercapture=end;
+stage.addEventListener('wheel',e=>{
+  e.preventDefault();zoomBy(Math.exp(-e.deltaY*(e.deltaMode?0.04:.0014)));
+},{passive:false});
+if(matchMedia('(pointer:coarse)').matches)$('#hint').innerHTML=icon('orbit')+'Drag to orbit<i></i>Pinch to zoom';
+new ResizeObserver(()=>schedule()).observe(stage);
+document.addEventListener('visibilitychange',()=>{
+  if(document.hidden&&animation){if(animation.intro)fold=1;stop();syncFold();schedule();}
+});
+
+setTab(tabs[0]);sync();
+if(!reduced&&!query.has('fold')&&query.get('intro')!=='0'){
+  fold=0;syncFold();animate(true);
+}else schedule();
+})();
+</script>
+</body>
+</html>
